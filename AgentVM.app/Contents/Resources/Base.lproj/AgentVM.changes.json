@@ -85,7 +85,7 @@
         { "type": "Spacer" },
         { "type": "Text", "id": 5525, "properties": { "text": "", "foregroundStyle": "secondary" } },
         { "type": "Button", "id": 5526, "properties": { "title": "Close", "role": "cancel", "actionID": "AgentVM.changes.cancel" } },
-        { "type": "Button", "id": 5527, "properties": { "title": "Undo Checked...", "buttonStyle": "borderedProminent", "disabled": true, "actionID": "AgentVM.changes.undo", "help": "Restore the checked items to how they were when the session started" } }
+        { "type": "Button", "id": 5527, "properties": { "title": "Undo Checked", "buttonStyle": "borderedProminent", "disabled": true, "actionID": "AgentVM.changes.undo", "help": "Restore the checked items to how they were when the session started" } }
       ]
     }
   ]

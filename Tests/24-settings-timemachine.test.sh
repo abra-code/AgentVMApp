@@ -88,7 +88,7 @@ section "nothing chosen"
 reset_all
 store_with Boxes Images Cache
 open_window
-check "all unchecked and on, the folder buttons on, and where the setting is seen" "false false false|1 1 1|1 1 1|Time Machine settings do not list these folders." \
+check "all unchecked and on, the folder buttons on, and where the setting is seen" "false false false|1 1 1|1 1 1|Time Machine settings do not list these folders but they are marked for no backup if checked here." \
     "$(boxes)|$(on "$(toggle_id 1)") $(on "$(toggle_id 2)") $(on "$(toggle_id 3)")|$(on "$(show_id 1)") $(on "$(show_id 2)") $(on "$(show_id 3)")|$(ui_value "$TM_TEXT_ID")"
 check "  reading changes nothing" "0" "$(/usr/bin/grep -c 'exclusion' "$FAKE_TMUTIL_LOG")"
 
@@ -152,7 +152,7 @@ check "not left out, and the line says which and why" "|Could not change Images:
     "$(excluded)|$(ui_value "$TM_TEXT_ID")"
 unset FAKE_TMUTIL_REFUSE
 open_window
-check "  once it works: left out on the next opening, and the message gone" "Images|Time Machine settings do not list these folders." \
+check "  once it works: left out on the next opening, and the message gone" "Images|Time Machine settings do not list these folders but they are marked for no backup if checked here." \
     "$(excluded)|$(ui_value "$TM_TEXT_ID")"
 FAKE_TMUTIL_REFUSE=Images
 export FAKE_TMUTIL_REFUSE

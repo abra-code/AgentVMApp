@@ -163,7 +163,7 @@ tm_text() {
         printf 'Could not change %s.\n' "${_error%.}"
         return 0
     fi
-    printf 'Time Machine settings do not list these folders.\n'
+    printf 'Time Machine settings do not list these folders but they are marked for no backup if checked here.\n'
 }
 
 # tm_paint <uuid>  ->  the checkboxes, the Finder buttons and the line, from the cache. Before the
