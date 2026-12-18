@@ -85,6 +85,9 @@
 #   box status <name> --json (see box-status-<name>.json above), and
 #   box view <name> [--interactive] --json (which shows nothing, and is refused for a Linux box,
 #   which has no screen), box packs --json,
+#   box sudo <name> on [--keep] --json and box sudo <name> off --json (the box's `sudo` and its
+#   record's `sudo` and `hadRoot` change in what `status` answers, as agent-vm 0.9.1 writes them;
+#   a macOS box, a box that is not listed, and on for a box that does not run are refused),
 #   box create <name> --image <image> [--cpus <n>] [--memory-gb <n>] [--net <mode>] [--allow <rule> ...]
 #   --json (the box is added, stopped, to what `status` answers; a name that is taken, an image
 #   that is not listed or not ready, and an option it does not know are refused),
@@ -445,6 +448,40 @@ case "$*" in
                 | .box.name = $new | .path = ("/Users/you/Library/Application Support/agent-vm/Boxes/" + $new))' \
             "$state/status-was.json" > "$state/status.json.new" && /bin/mv "$state/status.json.new" "$state/status.json"
         /usr/bin/jq --arg name "$4" '.boxes[] | select(.box.name == $name) | .box' "$state/status.json"
+        /bin/rm -f "$state/status-was.json" ;;
+    "box sudo "*" on --json"|"box sudo "*" on --keep --json"|"box sudo "*" off --json")
+        answer status > "$state/status-was.json"
+        entry="$(/usr/bin/jq -c --arg name "$3" '[.boxes[] | select(.box.name == $name)][0] // empty' "$state/status-was.json")"
+        if [ -z "$entry" ]; then
+            printf 'Error: no box %s; `agent-vm box list` shows the existing ones\n' "$3" >&2
+            exit 1
+        fi
+        guest="$(printf '%s\n' "$entry" | /usr/bin/jq -r '.guest // .box.guest // "macos"')"
+        if [ "$guest" != "linux" ]; then
+            printf 'Error: box %s is a macOS box: its user is an administrator whose password never enters the box, and box sudo is for Linux boxes\n' "$3" >&2
+            exit 64
+        fi
+        box_state="$(printf '%s\n' "$entry" | /usr/bin/jq -r .state)"
+        keep=false
+        [ "$5" = "--keep" ] && keep=true
+        if [ "$4" = "on" ]; then
+            if [ "$box_state" != "running" ]; then
+                printf 'Error: box %s is not running; start it with `agent-vm box start %s`\n' "$3" "$3" >&2
+                exit 1
+            fi
+            /usr/bin/jq --arg name "$3" --argjson keep "$keep" '
+                (.boxes[] | select(.box.name == $name)) |= (
+                    .box.sudo = ({since: "2026-12-18T12:00:00Z"} + (if $keep then {keep: true} else {} end))
+                    | .box.hadRoot = true | .box.formatVersion = 4
+                    | .sudo = {on: true, since: "2026-12-18T12:00:00Z", keep: $keep, hadRoot: true, image: (.sudo.image // false)})' \
+                "$state/status-was.json" > "$state/status.json.new" && /bin/mv "$state/status.json.new" "$state/status.json"
+        else
+            /usr/bin/jq --arg name "$3" '
+                (.boxes[] | select(.box.name == $name)) |= (
+                    del(.box.sudo) | .sudo = {on: false, keep: false, hadRoot: (.box.hadRoot == true), image: (.sudo.image // false)})' \
+                "$state/status-was.json" > "$state/status.json.new" && /bin/mv "$state/status.json.new" "$state/status.json"
+        fi
+        /usr/bin/jq --arg name "$3" '.boxes[] | select(.box.name == $name) | {box: .box.name, sudo: .sudo}' "$state/status.json"
         /bin/rm -f "$state/status-was.json" ;;
     "image rename "*" "*" --json")
         [ "$#" -eq 5 ] || exit 64

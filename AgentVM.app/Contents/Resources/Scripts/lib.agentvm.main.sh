@@ -107,6 +107,11 @@ MAIN_BOX_CREATED_ID=358
 MAIN_BOX_FOLDER_ID=359
 MAIN_BOX_SPACE_ID=360
 MAIN_BOX_MEMORY_ID=366
+# The Sudo row (a Linux box's only): the row itself, its text, Turn On... and Turn Off.
+MAIN_BOX_SUDO_ROW_ID=370
+MAIN_BOX_SUDO_ID=367
+MAIN_BOX_SUDO_ON_ID=368
+MAIN_BOX_SUDO_OFF_ID=369
 
 MAIN_IMAGES_ID=411
 MAIN_IMAGES_FOOTER_ID=412
@@ -1604,9 +1609,9 @@ main_paint_box_detail() {
     "$dialog" "$_uuid" "$MAIN_BOX_MAINTENANCE_ID" "$(main_maintenance_text "$_uuid" boxes "$_name")"
     printf '%s\n' "$_row" | {
         local _n _state _image _mode _rules _pid _owner _project _ro _execs _started _version _disposable _error
-        local _cpus _memory _path _needs _macos _build _created _reason _kind _system _short _rest
+        local _cpus _memory _path _needs _macos _build _created _reason _kind _system _short _screen _sudo _had_root _rest
         IFS="$ui_tab" read -r _n _state _image _mode _rules _pid _owner _project _ro _execs _started _version _disposable _error \
-            _cpus _memory _path _needs _macos _build _created _reason _kind _system _short _rest
+            _cpus _memory _path _needs _macos _build _created _reason _kind _system _short _screen _sudo _had_root _rest
         # A job that holds the box says what it does, in place of the state it has not left yet.
         local _job="$(main_job "$_uuid" box "$_name")"
         # Progress... opens the job's window (lib.agentvm.progress.sh).
@@ -1654,6 +1659,14 @@ main_paint_box_detail() {
             *)  _text="$_mode" ;;
         esac
         "$dialog" "$_uuid" "$MAIN_BOX_NETWORK_ID" "$_text"
+
+        # Sudo: a Linux box's only (agent-vm says nothing of it for a macOS box).
+        if [ "$_kind" = "linux" ] && [ "${_sudo:--}" != "-" ]; then
+            "$dialog" "$_uuid" "$MAIN_BOX_SUDO_ID" "$(main_box_sudo_text "$_sudo" "$_had_root")"
+            ui_show "$_uuid" "$MAIN_BOX_SUDO_ROW_ID" 1
+        else
+            ui_show "$_uuid" "$MAIN_BOX_SUDO_ROW_ID" 0
+        fi
 
         _text="none"
         if [ "$_project" != "-" ]; then
@@ -1717,7 +1730,7 @@ main_paint_box_detail() {
         # The cached `box info` adds the space, as of when it was last read, and only for this box.
         local _info="$(main_info "$_uuid" box "$_name")"
         "$dialog" "$_uuid" "$MAIN_BOX_SPACE_ID" \
-            "$(main_space_text "$(printf '%s\n' "$_info" | /usr/bin/cut -f27)" "$(printf '%s\n' "$_info" | /usr/bin/cut -f28)" \
+            "$(main_space_text "$(printf '%s\n' "$_info" | /usr/bin/cut -f29)" "$(printf '%s\n' "$_info" | /usr/bin/cut -f30)" \
                 "$(main_info_error "$_uuid" box "$_name")")"
 
         # The enable rules Cadabra's box window tested. The screen and a shell need a running box
@@ -1754,14 +1767,66 @@ main_paint_box_detail() {
         # The Rename button beside the name: agent-vm renames a stopped box only, and not one that is
         # deleted when it stops.
         ui_enable "$_uuid" "$MAIN_BOX_RENAME_ID" "$(( _stopped * _kept * _free ))"
+        # Sudo: turned on in a running box that has none; turned off where it is the box's own, at
+        # once in a running box, and in a stopped one whose rule was kept (it goes at the start).
+        local _sudo_off=0 _sudo_own=0
+        [ "$_sudo" = "off" ] && _sudo_off=1
+        { [ "$_sudo" = "on" ] || [ "$_sudo" = "kept" ]; } && _sudo_own=1
+        ui_enable "$_uuid" "$MAIN_BOX_SUDO_ON_ID" "$(( _running * _sudo_off * _free ))"
+        ui_enable "$_uuid" "$MAIN_BOX_SUDO_OFF_ID" "$(( (_running + _stopped) * _sudo_own * _free ))"
     }
+}
+
+# main_box_sudo_text <sudo> <hadRoot>  ->  the Sudo row's text, from columns 27 and 28 of the box's
+# row: whether its user has sudo, for how long, and, once it had it, that it had root.
+main_box_sudo_text() {
+    local _text
+    case "$1" in
+        on)    _text="on until the box stops" ;;
+        kept)  _text="on, kept across restarts" ;;
+        image) _text="on, from its image" ;;
+        *)     _text="off" ;;
+    esac
+    [ "$2" = "true" ] && [ "$1" != "on" ] && [ "$1" != "kept" ] && _text="$_text; had root, Recreate makes it clean"
+    printf '%s\n' "$_text"
+}
+
+# main_box_sudo <uuid> <name> <on|keep|off>  ->  turns the box's sudo that way (agentvm_box_sudo),
+# then reads status again and repaints, so the row shows what agent-vm now says. A refusal is
+# said in an alert, in agent-vm's words.
+main_box_sudo() {
+    agentvm_box_sudo "$2" "$3"
+    local _status=$?
+    if [ "$_status" -ne 0 ]; then
+        local _what="turned on"
+        [ "$3" = "off" ] && _what="turned off"
+        main_alert "$1" "Sudo in box $2 was not $_what" "$(agentvm_last_error "$_status")"
+    fi
+    main_read_status "$1"
+    main_paint "$1"
+    return "$_status"
+}
+
+# main_box_sudo_askable <uuid> <name> <on|off>  ->  0 when sudo can be turned that way in the box
+# now, from the rows just read (the rules main_paint_box_detail enables Turn On... and Turn Off by).
+main_box_sudo_askable() {
+    local _row="$(main_row "$1" boxes "$2")"
+    [ -n "$_row" ] || return 1
+    [ -z "$(main_job "$1" box "$2")" ] || return 1
+    local _state="$(printf '%s\n' "$_row" | /usr/bin/cut -f2)"
+    local _sudo="$(printf '%s\n' "$_row" | /usr/bin/cut -f27)"
+    if [ "$3" = "on" ]; then
+        [ "$_state" = "running" ] && [ "$_sudo" = "off" ]
+        return
+    fi
+    { [ "$_state" = "running" ] || [ "$_state" = "stopped" ]; } && { [ "$_sudo" = "on" ] || [ "$_sudo" = "kept" ]; }
 }
 
 # main_box_delete_question <uuid> <name>  ->  the confirmation's message: what deleting frees, that
 # the image it was made from stays, and that agent-vm keeps the box's logs for some days.
 main_box_delete_question() {
     local _text="Everything installed or saved in the box is deleted"
-    local _size="$(ui_size_text "$(main_info "$1" box "$2" | /usr/bin/cut -f28)")"
+    local _size="$(ui_size_text "$(main_info "$1" box "$2" | /usr/bin/cut -f30)")"
     [ -n "$_size" ] && _text="$_text, freeing about $_size"
     _text="$_text."
     local _kept="$(main_box_logs_kept_text "$1" "$2")"

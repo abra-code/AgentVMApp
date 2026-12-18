@@ -362,12 +362,17 @@ agentvm_status_checked() {
 #      for any other. A macOS box has none recorded, and always has a screen. The box's own,
 #      copied from its image when it was made or recreated: a box made before its image got a
 #      desktop has none until it is recreated.
+#   27 sudo, a Linux box's (`box sudo`, since agent-vm 0.9.1): on (its own rule, until the box
+#      stops), kept (its own rule, across restarts), image (no rule of its own, and its image was
+#      built with Recipes/linux-sudo), off; "-" for a macOS box. A stopped box's rule for one run
+#      reads off: its next start takes it away.
+#   28 hadRoot: true once `box sudo on` was used on the box, until it is recreated; "-" otherwise.
 # The running fields (6-12) are "-" for a stopped box.
 agentvm_status_box_rows() {
     /usr/bin/jq -r "$agentvm_jq_defs$agentvm_jq_guest_defs$agentvm_jq_box_defs"' .boxes[] | box_cells | row'
 }
 
-# The 26 cells of a box, as agentvm_status_box_rows documents them: `status` gives each box's
+# The 28 cells of a box, as agentvm_status_box_rows documents them: `status` gives each box's
 # entry, and `box info` the same entry with its sizes. The guest is said beside the box's record
 # for every box, and inside it for a Linux box only. agent-vm writes screen as true or not at all.
 agentvm_jq_box_defs='
@@ -382,7 +387,12 @@ def box_cells: [
     .box.macOSVersion, .box.macOSBuild, .box.createdAt,
     ([.needs // [] | .[] | select(.kind == "recreate") | .reason][0]) ]
     + guest_cells(.guest // .box.guest; .system; .box.macOSVersion; .box.linux)
-    + [if .box.screen == true then true else null end];'
+    + [if .box.screen == true then true else null end]
+    + [(if .sudo == null then null
+        elif .sudo.on == true then (if .sudo.keep == true then "kept" else "on" end)
+        elif .sudo.image == true then "image"
+        else "off" end),
+       (if .sudo.hadRoot == true then true else null end)];'
 
 # agentvm_box_info <name>  ->  `agent-vm box info <name> --json`: the box's status entry and what
 # its disk takes, which agent-vm measures (about 0.1 s), so it is read for the selected box only
@@ -393,8 +403,8 @@ agentvm_box_info() {
     agentvm_json box info "$1"
 }
 
-# agentvm_box_info_row  <  box info JSON  ->  one row: fields 1-26 as agentvm_status_box_rows,
-# then 27 bytes (the space the box takes)   28 unsharedBytes (what deleting it frees).
+# agentvm_box_info_row  <  box info JSON  ->  one row: fields 1-28 as agentvm_status_box_rows,
+# then 29 bytes (the space the box takes)   30 unsharedBytes (what deleting it frees).
 agentvm_box_info_row() {
     /usr/bin/jq -r "$agentvm_jq_defs$agentvm_jq_guest_defs$agentvm_jq_box_defs"' box_cells + [.diskUsage.bytes, .diskUsage.unsharedBytes] | row'
 }
@@ -489,6 +499,22 @@ agentvm_box_delete() {
     [ "$_status" -eq 0 ] || return "$_status"
     printf '%s\n' "$_json" | /usr/bin/jq -r "$agentvm_jq_defs"' [.keptLogs, .logsProblem] | map(if type == "string" then . else null end) | row' 2>/dev/null
     return 0
+}
+
+# agentvm_box_sudo <name> <on|keep|off>  ->  0 once the Linux box's user has sudo without a
+# password (on: until the box stops; keep: across restarts too) or no longer has it (off).
+# agent-vm writes the rule into a running box only, so it refuses `on` for a box that does not
+# run, and any of them for a macOS box. Off takes the rule away at once from a running box; a
+# stopped box's goes at its next start. The box's record keeps that it had root until it is
+# recreated. A few seconds at most, so not a job.
+agentvm_box_sudo() {
+    _agentvm_need_name box "$1" || return $?
+    case "$2" in
+        on)   agentvm_json box sudo "$1" on >/dev/null ;;
+        keep) agentvm_json box sudo "$1" on --keep >/dev/null ;;
+        off)  agentvm_json box sudo "$1" off >/dev/null ;;
+        *)    _agentvm_refuse 2 "\"$2\" is not a way to turn sudo: on, keep or off." ;;
+    esac
 }
 
 # -- A box's network -----------------------------------------------------------------------------

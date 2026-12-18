@@ -100,7 +100,13 @@
       "path": "/Users/you/Library/Application Support/agent-vm/Boxes/lb",
       "running": false,
       "state": "stopped",
-      "system": "Debian GNU/Linux 13 (trixie)"
+      "system": "Debian GNU/Linux 13 (trixie)",
+      "sudo": {
+        "hadRoot": false,
+        "image": false,
+        "keep": false,
+        "on": false
+      }
     }
   ],
   "images": [

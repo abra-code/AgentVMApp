@@ -329,3 +329,10 @@ agent-vm 0.9.0 lists what a session's snapshot could leave out (`session scan`) 
 
 - `version.json`, `packs.json` and `recipe-check.json` are captured from the released 0.9.0 (parts `version`, `packs`, `recipe-check`), and the part `follow` changed the agent-vm version named in `status-variety.json` and `job-log-variety.json`, and the Linux guest daemon's digest in `doctor.json`.
 - Everything else is as it was: nothing the app reads changed in it.
+
+## Sudo in a Linux box (agent-vm 0.9.1, by hand until it is released)
+
+agent-vm 0.9.1 adds `box sudo <box> on [--keep] | off`, and gives every Linux box's entry in `status`, `box list`, `box status` and `box info` a `sudo` object: `on` (the box's own rule is in force: it runs, or the rule was kept across restarts), `since` (while on), `keep`, `hadRoot` (`box sudo on` was used on the box once; only `box recreate` clears it) and `image` (its image was built with `Recipes/linux-sudo`). A macOS box's entry has none. The box pane shows it in its Sudo row.
+
+- `status-linux.json`, `status-mixed.json` and `box-info-linux.json`: the Linux box's entry was given `"sudo": {"hadRoot": false, "image": false, "keep": false, "on": false}` by hand, as 0.9.1 writes it for a box that never had sudo. A capture from the released 0.9.1 replaces this; until then `AGENTVM_MIN_VERSION` and the other fixtures stay at 0.9.0.
+- `Tests/helpers/fake_agent_vm.sh` answers `box sudo` and changes `sudo`, and the record's `sudo` and `hadRoot`, as the development build of 0.9.1 does.

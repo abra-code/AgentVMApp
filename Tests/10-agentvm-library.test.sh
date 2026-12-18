@@ -207,7 +207,7 @@ check "  with its message"           "no store" "$(lib agentvm_last_error 1)"
 section "box rows: every box stopped (status.json)"
 rows="$(lib agentvm_status_box_rows < "$FIXTURES_AGENTVM/status.json")"
 check "one row per box"              "2"  "$(printf '%s\n' "$rows" | /usr/bin/awk 'END { print NR }')"
-check "twenty-six fields in every row" "26" "$(printf '%s\n' "$rows" | field_count)"
+check "twenty-eight fields in every row" "28" "$(printf '%s\n' "$rows" | field_count)"
 row="$(printf '%s\n' "$rows" | row_named s3)"
 check "name, state, image"           "s3${TAB}stopped${TAB}dev-acp" "$(printf '%s\n' "$row" | col 1-3)"
 check "network: allowlist, 6 rules"  "allowlist${TAB}6"             "$(printf '%s\n' "$row" | col 4-5)"
@@ -220,7 +220,7 @@ check "the macOS it was made with, and when" "27.0${TAB}26A428${TAB}2026-09-25T0
 
 section "box rows: running, unresponsive, disposable (status-variety.json)"
 rows="$(lib agentvm_status_box_rows < "$FIXTURES_AGENTVM/status-variety.json")"
-check "twenty-six fields in every row" "26" "$(printf '%s\n' "$rows" | field_count)"
+check "twenty-eight fields in every row" "28" "$(printf '%s\n' "$rows" | field_count)"
 row="$(printf '%s\n' "$rows" | row_named s3)"
 check "running"                      "running"            "$(printf '%s\n' "$row" | col 2)"
 check "the supervisor and the owner" "44847${TAB}812"     "$(printf '%s\n' "$row" | col 6-7)"
@@ -245,7 +245,7 @@ section "box rows: values that would break a row"
 json='{"boxes": [{"box": {"name": "odd", "image": "dev", "network": {"mode": "off"}}, "state": "running",
     "project": "/Users/you/my\tproject\nfolder", "statusError": "", "path": "/p"}], "images": [], "runningVMs": {"limit": 2}}'
 row="$(printf '%s\n' "$json" | lib agentvm_status_box_rows)"
-check "still twenty-six fields"      "26"   "$(printf '%s\n' "$row" | field_count)"
+check "still twenty-eight fields"    "28"   "$(printf '%s\n' "$row" | field_count)"
 check "still one line"               "1"    "$(printf '%s\n' "$row" | /usr/bin/awk 'END { print NR }')"
 check "a tab and a line break become spaces" "/Users/you/my project folder" "$(printf '%s\n' "$row" | col 8)"
 check "an empty string is -"         "-"    "$(printf '%s\n' "$row" | col 14)"
@@ -289,13 +289,15 @@ check "a screen: true for the Linux image a recipe gave a desktop, - for one wit
     "dev:-|deb:-|deb-agents:true|ub:-" \
     "$(printf '%s\n' "$rows" | /usr/bin/awk -F'\t' '$1 == "dev" || $1 == "deb" || $1 == "deb-agents" || $1 == "ub" { printf "%s%s:%s", (n++ ? "|" : ""), $1, $15 }')"
 rows="$(lib agentvm_status_box_rows < "$FIXTURES_AGENTVM/status-mixed.json")"
-check "one row per box, twenty-six fields each" "3 26" "$(printf '%s\n' "$rows" | /usr/bin/awk 'END { print NR }') $(printf '%s\n' "$rows" | field_count)"
+check "one row per box, twenty-eight fields each" "3 28" "$(printf '%s\n' "$rows" | /usr/bin/awk 'END { print NR }') $(printf '%s\n' "$rows" | field_count)"
 check "a macOS box"                  "macos${TAB}macOS 27.0 (26A428)${TAB}macOS 27.0" "$(printf '%s\n' "$rows" | row_named cadabra-spike | col 23-25)"
 row="$(printf '%s\n' "$rows" | row_named lb)"
 check "a Linux box: stopped, made from deb, with no macOS version or build" "stopped${TAB}deb${TAB}-${TAB}-" "$(printf '%s\n' "$row" | col 2,3,19,20)"
 check "  its guest, its system, and the system in short" "linux${TAB}Debian GNU/Linux 13 (trixie)${TAB}Debian 13" "$(printf '%s\n' "$row" | col 23-25)"
 check "  its own screen, which its image (deb, with none here) does not decide" "true" "$(printf '%s\n' "$row" | col 26)"
 check "a macOS box records no screen" "-" "$(printf '%s\n' "$rows" | row_named cadabra-spike | col 26)"
+check "a Linux box's sudo: off, and it never had root" "off${TAB}-" "$(printf '%s\n' "$row" | col 27-28)"
+check "a macOS box has no sudo cells" "-${TAB}-" "$(printf '%s\n' "$rows" | row_named cadabra-spike | col 27-28)"
 
 section "what an image and a box run: records a capture does not hold"
 # guests <images as JSON>  ->  each image's name with its three guest cells.
@@ -318,6 +320,12 @@ check "a screen is true or -: false, a string, or none at all are -" "true - - -
     "$(printf '%s\n' '{"images": [{"name": "a", "screen": true}, {"name": "b", "screen": false}, {"name": "c", "screen": "true"}, {"name": "d"}]}' \
         | lib agentvm_status_image_rows | col 15 | /usr/bin/paste -sd ' ' -)|$(printf '%s\n' '{"boxes": [{"box": {"name": "a", "screen": true}}, {"box": {"name": "b", "screen": false}}, {"box": {"name": "c"}, "screen": true}]}' \
         | lib agentvm_status_box_rows | col 26 | /usr/bin/paste -sd ' ' -)"
+check "sudo: on, kept, image, off with root had, and none from an older agent-vm" "on true|kept true|image -|off true|- -" \
+    "$(printf '%s\n' '{"boxes": [{"box": {"name": "a"}, "sudo": {"on": true, "keep": false, "hadRoot": true, "image": false}},
+        {"box": {"name": "b"}, "sudo": {"on": true, "keep": true, "hadRoot": true, "image": true}},
+        {"box": {"name": "c"}, "sudo": {"on": false, "keep": false, "hadRoot": false, "image": true}},
+        {"box": {"name": "d"}, "sudo": {"on": false, "keep": false, "hadRoot": true, "image": false}},
+        {"box": {"name": "e"}}]}' | lib agentvm_status_box_rows | col 27,28 | /usr/bin/tr '\t' ' ' | /usr/bin/paste -sd '|' -)"
 check "a box says its guest beside its record, or failing that inside it" "linux linux macos" \
     "$(printf '%s\n' '{"boxes": [{"box": {"name": "a"}, "guest": "linux"}, {"box": {"name": "b", "guest": "linux"}}, {"box": {"name": "c"}}]}' \
         | lib agentvm_status_box_rows | col 23 | /usr/bin/paste -sd ' ' -)"
@@ -476,16 +484,16 @@ check "  one with capitals too, as it is" "image delete Dev-ACP --json" "$(fake_
 section "box info row (box-info.json)"
 row="$(lib agentvm_box_info_row < "$FIXTURES_AGENTVM/box-info.json")"
 name="$(printf '%s\n' "$row" | col 1)"
-check "twenty-eight fields"          "28" "$(printf '%s\n' "$row" | field_count)"
-check "the first twenty-six are status's row of the same box" \
-    "$(lib agentvm_status_box_rows < "$FIXTURES_AGENTVM/status.json" | row_named "$name")" "$(printf '%s\n' "$row" | col 1-26)"
-check "its space, and its own"       "40191254528${TAB}2083131392" "$(printf '%s\n' "$row" | col 27-28)"
+check "thirty fields"                "30" "$(printf '%s\n' "$row" | field_count)"
+check "the first twenty-eight are status's row of the same box" \
+    "$(lib agentvm_status_box_rows < "$FIXTURES_AGENTVM/status.json" | row_named "$name")" "$(printf '%s\n' "$row" | col 1-28)"
+check "its space, and its own"       "40191254528${TAB}2083131392" "$(printf '%s\n' "$row" | col 29-30)"
 check "a volume that does not report its own part: -" "-" \
-    "$(/usr/bin/jq 'del(.diskUsage.unsharedBytes)' "$FIXTURES_AGENTVM/box-info.json" | lib agentvm_box_info_row | col 28)"
+    "$(/usr/bin/jq 'del(.diskUsage.unsharedBytes)' "$FIXTURES_AGENTVM/box-info.json" | lib agentvm_box_info_row | col 30)"
 row="$(lib agentvm_box_info_row < "$FIXTURES_AGENTVM/box-info-linux.json")"
-check "a Linux box (box-info-linux.json): the first twenty-six are status's row of the same box" \
-    "$(lib agentvm_status_box_rows < "$FIXTURES_AGENTVM/status-linux.json" | row_named "$(printf '%s\n' "$row" | col 1)")" "$(printf '%s\n' "$row" | col 1-26)"
-check "  its screen, and its space and its own" "true${TAB}2044194816${TAB}159846400" "$(printf '%s\n' "$row" | col 26-28)"
+check "a Linux box (box-info-linux.json): the first twenty-eight are status's row of the same box" \
+    "$(lib agentvm_status_box_rows < "$FIXTURES_AGENTVM/status-linux.json" | row_named "$(printf '%s\n' "$row" | col 1)")" "$(printf '%s\n' "$row" | col 1-28)"
+check "  its screen, its sudo, and its space and its own" "true${TAB}off${TAB}-${TAB}2044194816${TAB}159846400" "$(printf '%s\n' "$row" | col 26-30)"
 
 section "box memory row (box-status-running.json)"
 row="$(lib agentvm_box_memory_row < "$FIXTURES_AGENTVM/box-status-running.json")"
@@ -979,7 +987,7 @@ check "no image info field is absent" "" "$(lib agentvm_image_info_row < "$FIXTU
     BEGIN { n = split("12:guest 13:system 14:systemShort 16:guestFeatures 18:provisionSeconds 19:fullDiskAccess 20:checkedAt 21:commandLineTools 22:cpus 23:memoryGB 24:bytes 25:unsharedBytes 26:addedBytes", f, " ") }
     { for (i = 1; i <= n; i++) { split(f[i], p, ":"); if ($p[1] == "-") printf "%s ", p[2] } }')"
 check "no box info field is absent" "" "$(lib agentvm_box_info_row < "$FIXTURES_AGENTVM/box-info.json" | /usr/bin/awk -F'\t' '
-    BEGIN { n = split("1:name 2:state 3:image 15:cpus 16:memoryGB 17:path 23:guest 24:system 25:systemShort 27:bytes 28:unsharedBytes", f, " ") }
+    BEGIN { n = split("1:name 2:state 3:image 15:cpus 16:memoryGB 17:path 23:guest 24:system 25:systemShort 29:bytes 30:unsharedBytes", f, " ") }
     { for (i = 1; i <= n; i++) { split(f[i], p, ":"); if ($p[1] == "-") printf "%s ", p[2] } }')"
 # The same for the real Linux captures: what a Linux record has in place of the macOS fields.
 missing="$(lib agentvm_status_image_rows < "$FIXTURES_AGENTVM/status-linux.json" | /usr/bin/awk -F'\t' '
@@ -987,7 +995,7 @@ missing="$(lib agentvm_status_image_rows < "$FIXTURES_AGENTVM/status-linux.json"
     { for (i = 1; i <= n; i++) { split(f[i], p, ":"); if ($p[1] == "-") printf "%s ", p[2] } }')"
 check "no field of a Linux image is absent" "" "$missing"
 missing="$(lib agentvm_status_box_rows < "$FIXTURES_AGENTVM/status-linux.json" | /usr/bin/awk -F'\t' '
-    BEGIN { n = split("1:name 2:state 3:image 4:netMode 15:cpus 16:memoryGB 17:path 23:guest 24:system 25:systemShort", f, " ") }
+    BEGIN { n = split("1:name 2:state 3:image 4:netMode 15:cpus 16:memoryGB 17:path 23:guest 24:system 25:systemShort 27:sudo", f, " ") }
     { for (i = 1; i <= n; i++) { split(f[i], p, ":"); if ($p[1] == "-") printf "%s ", p[2] } }')"
 check "no field of a Linux box is absent" "" "$missing"
 check "no field of a Linux image's info is absent" "" "$(lib agentvm_image_info_row < "$FIXTURES_AGENTVM/image-info-linux.json" | /usr/bin/awk -F'\t' '
