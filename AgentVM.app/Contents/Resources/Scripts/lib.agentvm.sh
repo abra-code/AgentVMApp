@@ -362,7 +362,7 @@ agentvm_status_checked() {
 #      for any other. A macOS box has none recorded, and always has a screen. The box's own,
 #      copied from its image when it was made or recreated: a box made before its image got a
 #      desktop has none until it is recreated.
-#   27 sudo, a Linux box's (`box sudo`, since agent-vm 0.9.1): on (its own rule, until the box
+#   27 sudo, a Linux box's (`box sudo`, since agent-vm 0.10.0): on (its own rule, until the box
 #      stops), kept (its own rule, across restarts), image (no rule of its own, and its image was
 #      built with Recipes/linux-sudo), off; "-" for a macOS box. A stopped box's rule for one run
 #      reads off: its next start takes it away.

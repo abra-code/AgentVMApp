@@ -1,6 +1,6 @@
 #!/bin/sh
 # Tests/35-box-sudo.test.sh - the Sudo row of the box detail pane (`agent-vm box sudo`, agent-vm
-# 0.9.1): shown for a Linux box only, with what the box's status says (off, on until the box
+# 0.10.0): shown for a Linux box only, with what the box's status says (off, on until the box
 # stops, kept across restarts, from its image, and that it had root); Turn On... asks first and
 # turns it on for one run or kept, Turn Off takes it away without a question, and each is on only
 # when agent-vm would do it. A refusal is shown in agent-vm's words.

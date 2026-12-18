@@ -86,7 +86,7 @@
 #   box view <name> [--interactive] --json (which shows nothing, and is refused for a Linux box,
 #   which has no screen), box packs --json,
 #   box sudo <name> on [--keep] --json and box sudo <name> off --json (the box's `sudo` and its
-#   record's `sudo` and `hadRoot` change in what `status` answers, as agent-vm 0.9.1 writes them;
+#   record's `sudo` and `hadRoot` change in what `status` answers, as agent-vm 0.10.0 writes them;
 #   a macOS box, a box that is not listed, and on for a box that does not run are refused),
 #   box create <name> --image <image> [--cpus <n>] [--memory-gb <n>] [--net <mode>] [--allow <rule> ...]
 #   --json (the box is added, stopped, to what `status` answers; a name that is taken, an image
