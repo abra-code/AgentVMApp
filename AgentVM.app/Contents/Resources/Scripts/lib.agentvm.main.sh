@@ -107,8 +107,7 @@ MAIN_BOX_CREATED_ID=358
 MAIN_BOX_FOLDER_ID=359
 MAIN_BOX_SPACE_ID=360
 MAIN_BOX_MEMORY_ID=366
-# The Sudo row (a Linux box's only): the row itself, its switch, and the text after the switch.
-MAIN_BOX_SUDO_ROW_ID=370
+# The Sudo row (Allow sudo): its switch, and the text after the switch.
 MAIN_BOX_SUDO_SWITCH_ID=368
 MAIN_BOX_SUDO_ID=367
 
@@ -1760,25 +1759,20 @@ main_paint_box_detail() {
         # The Rename button beside the name: agent-vm renames a stopped box only, and not one that is
         # deleted when it stops.
         ui_enable "$_uuid" "$MAIN_BOX_RENAME_ID" "$(( _stopped * _kept * _free ))"
-        # A Linux box's only (agent-vm says nothing of sudo for a macOS box).
-        if [ "$_kind" = "linux" ] && [ "${_sudo:--}" != "-" ]; then
-            main_paint_box_sudo "$_uuid" "$_name" "$_sudo" "$_had_root"
-            ui_show "$_uuid" "$MAIN_BOX_SUDO_ROW_ID" 1
-        else
-            ui_show "$_uuid" "$MAIN_BOX_SUDO_ROW_ID" 0
-        fi
+        main_paint_box_sudo "$_uuid" "$_name" "$_sudo" "$_had_root" "$_kind" "$_state"
     }
 }
 
-# main_paint_box_sudo <uuid> <name> <sudo> <hadRoot>  ->  the Sudo row's switch and the text after
-# it, from columns 27 and 28 of the box's row. The switch is on while the box user has sudo, and
-# can be clicked when agent-vm would turn it the other way (main_box_sudo_askable). Two things come
-# before what the row says, so that the switch does not jump back under the user's click: while a
-# handler turns sudo, the switch is where it is going, and off limits; while the question before
-# turning it on is open, it is on (Cancel paints again).
+# main_paint_box_sudo <uuid> <name> <sudo> <hadRoot> <kind> <state>  ->  the Sudo row's switch
+# and the text after it, from columns 27, 28, 23 and 2 of the box's row. The switch is on while the
+# box user has sudo, and can be clicked when agent-vm would turn it the other way
+# (main_box_sudo_askable). Two things come before what the row says, so that the switch does not
+# jump back under the user's click: while a handler turns sudo, the switch is where it is going,
+# and off limits; while the question before turning it on is open, it is on (Cancel paints again).
+# The row is never hidden, which would leave a gap.
 main_paint_box_sudo() {
     local _on=false _enabled=0 _way=on
-    local _text="$(main_box_sudo_text "$3" "$4")"
+    local _text="$(main_box_sudo_text "$3" "$4" "$5" "$6")"
     case "$3" in
         on|kept)
             _on=true
@@ -1800,12 +1794,18 @@ main_paint_box_sudo() {
     "$dialog" "$1" "$MAIN_BOX_SUDO_ID" "$_text"
 }
 
-# main_box_sudo_text <sudo> <hadRoot>  ->  what the switch does not say: for how long the box user
-# has sudo, or where it is from, and, once the box's own rule is off again, that the box had root.
-# Nothing for a box that never had it.
+# main_box_sudo_text <sudo> <hadRoot> <kind> <state>  ->  what the switch does not say: for how long
+# the box user has sudo, or where it is from; why it cannot be turned on (a macOS box has no such
+# sudo, and agent-vm writes the rule into a running box only); and, once the box's own rule is off
+# again, that the box had root. Nothing for a running box that never had it.
 main_box_sudo_text() {
     local _text=""
+    if [ "$3" != "linux" ]; then
+        printf 'for Linux boxes only\n'
+        return 0
+    fi
     case "$1" in
+        off)   [ "$4" = "stopped" ] && _text="start the box to turn it on" ;;
         on)    _text="until the box stops" ;;
         kept)  _text="kept across restarts" ;;
         image) _text="from its image" ;;

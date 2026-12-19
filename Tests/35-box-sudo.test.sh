@@ -1,11 +1,11 @@
 #!/bin/sh
 # Tests/35-box-sudo.test.sh - the Sudo row of the box detail pane (`agent-vm box sudo`, agent-vm
-# 0.10.0): shown for a Linux box only, a switch and after it what the switch does not say (until
-# the box stops, kept across restarts, from its image, and that the box had root). Switching on
-# asks first and turns sudo on for one run or kept, switching off takes it away without a
-# question, and the switch can be clicked only when agent-vm would do it. It stays where the click
-# put it while the question is open and while agent-vm works, and goes back when nothing came of
-# it. A refusal is shown in agent-vm's words.
+# 0.10.0): a switch, which only a Linux box can use, and after it what the switch does not say
+# (until the box stops, kept across restarts, from its image, why it cannot be turned on, and that
+# the box had root). Switching on asks first and turns sudo on for one run or kept, switching off
+# takes it away without a question, and the switch can be clicked only when agent-vm would do it.
+# It stays where the click put it while the question is open and while agent-vm works, and goes
+# back when nothing came of it. A refusal is shown in agent-vm's words.
 #
 # agent-vm is the fake: status from fixtures/agentvm/status-mixed.json (lb, a Linux box; s3 and
 # cadabra-spike, macOS boxes), which `box sudo` changes as agent-vm would.
@@ -15,7 +15,7 @@
 . "$OMCTEST_TESTS/lib.test.agentvm.sh"
 
 import_view_ids "$APP_SCRIPTS/lib.agentvm.main.sh"
-[ -n "$MAIN_BOXES_ID" ] && [ -n "$MAIN_BOX_SUDO_ROW_ID" ] && [ -n "$MAIN_BOX_SUDO_ID" ] \
+[ -n "$MAIN_BOXES_ID" ] && [ -n "$MAIN_BOX_SUDO_ID" ] \
     && [ -n "$MAIN_BOX_SUDO_SWITCH_ID" ] || {
     printf '35-box-sudo: no view ids imported from lib.agentvm.main.sh\n' >&2
     exit 1
@@ -56,13 +56,9 @@ enabled() {
     [ "$(ui_enabled "$1")" = "1" ] && echo 1 || echo 0
 }
 
-visible() {
-    [ "$(ui_visible "$1")" = "1" ] && echo 1 || echo 0
-}
-
-# row  ->  the Sudo row: shown, the switch and whether it can be clicked, and the text after it.
+# row  ->  the Sudo row: the switch and whether it can be clicked, and the text after it.
 row() {
-    printf '%s|%s %s|%s\n' "$(visible "$MAIN_BOX_SUDO_ROW_ID")" "$(ui_value "$MAIN_BOX_SUDO_SWITCH_ID")" \
+    printf '%s %s|%s\n' "$(ui_value "$MAIN_BOX_SUDO_SWITCH_ID")" \
         "$(enabled "$MAIN_BOX_SUDO_SWITCH_ID")" "$(ui_value "$MAIN_BOX_SUDO_ID")"
 }
 
@@ -98,16 +94,19 @@ fake_reset
 open_window
 
 # -----------------------------------------------------------------------------------------------
-section "shown for a Linux box only"
+section "a switch to use for a Linux box only"
 select_box lb
 check_status "the handler exits cleanly" 0
-check "a running Linux box without sudo: the switch off, and nothing after it" "1|false 1|" "$(row)"
+check "a running Linux box without sudo: the switch off, and nothing after it" "false 1|" "$(row)"
 select_box s3
-check "a macOS box: no Sudo row" "0" "$(visible "$MAIN_BOX_SUDO_ROW_ID")"
+check "a macOS box: the switch off and off limits, and why" "false 0|for Linux boxes only" "$(row)"
+: > "$FAKE_AGENTVM_DIR/log"
+switch true
+check "  a click asks nothing, and the switch goes back" "||false 0|for Linux boxes only" "$(ui_alert_title)|$(sudo_calls)|$(row)"
 edit '(.boxes[] | select(.box.name == "lb")) |= del(.sudo)'
 poll 1
 select_box lb
-check "a Linux box from an agent-vm that says nothing of sudo: no row" "0" "$(visible "$MAIN_BOX_SUDO_ROW_ID")"
+check "a Linux box from an agent-vm that says nothing of sudo: the switch off and off limits" "false 0|" "$(row)"
 edit '(.boxes[] | select(.box.name == "lb")).sudo = {on: false, keep: false, hadRoot: false, image: false}'
 poll 1
 
@@ -128,14 +127,14 @@ check "  the box asked about is pending" "lb" "$(pending)"
 poll 1
 check "  the switch stays on behind the question when the window is painted again" "true" "$(ui_value "$MAIN_BOX_SUDO_SWITCH_ID")"
 omc_run AgentVM.main.box.sudo.canceled
-check "Cancel: the switch goes back, and nothing is pending or turned on" "1|false 1|||" "$(row)|$(pending)|$(sudo_calls)"
+check "Cancel: the switch goes back, and nothing is pending or turned on" "false 1|||" "$(row)|$(pending)|$(sudo_calls)"
 omc_run AgentVM.main.box.sudo.on.confirmed
 check "  a confirmation after it turns nothing on" "" "$(sudo_calls)"
 switch true
 omc_run AgentVM.main.box.sudo.on.confirmed
 check_status "the confirmation exits cleanly" 0
 check "Turn On: on until the box stops" "box sudo lb on --json" "$(sudo_calls)"
-check "  the switch is on, for how long after it" "1|true 1|until the box stops" "$(row)"
+check "  the switch is on, for how long after it" "true 1|until the box stops" "$(row)"
 check "  the question is used up" "" "$(pending)"
 : > "$FAKE_AGENTVM_DIR/log"
 omc_run AgentVM.main.box.sudo.on.confirmed
@@ -146,31 +145,34 @@ clear_alerts
 switch false
 check "takes it away"           "box sudo lb off --json" "$(sudo_calls)"
 check "  without asking"        "" "$(ui_alert_title)"
-check "  and the row says the box had root, which Recreate undoes" "1|false 1|had root before (recreate the box to make it clean)" "$(row)"
+check "  and the row says the box had root, which Recreate undoes" "false 1|had root before (recreate the box to make it clean)" "$(row)"
 
 section "Keep After Restarts"
 : > "$FAKE_AGENTVM_DIR/log"
 switch true
 omc_run AgentVM.main.box.sudo.keep.confirmed
 check "kept across restarts"    "box sudo lb on --keep --json" "$(sudo_calls)"
-check "  the row"               "1|true 1|kept across restarts" "$(row)"
+check "  the row"               "true 1|kept across restarts" "$(row)"
 edit '(.boxes[] | select(.box.name == "lb")) |= . + {state: "stopped", running: false} | del(.pid, .startedAt)'
 poll 1
-check "stopped, a kept rule stays on, and can still be switched off" "1|true 1|kept across restarts" "$(row)"
+check "stopped, a kept rule stays on, and can still be switched off" "true 1|kept across restarts" "$(row)"
 : > "$FAKE_AGENTVM_DIR/log"
 switch false
 check "  as agent-vm does for a stopped box" "box sudo lb off --json" "$(sudo_calls)"
-check "  off, had root"         "1|false 0|had root before (recreate the box to make it clean)" "$(row)"
+check "  off, had root"         "false 0|start the box to turn it on; had root before (recreate the box to make it clean)" "$(row)"
 
 section "what is not offered"
 clear_alerts
 : > "$FAKE_AGENTVM_DIR/log"
 switch true
-check "a stopped box is not asked about, and the switch goes back" "||1|false 0|had root before (recreate the box to make it clean)" \
+check "a stopped box is not asked about, and the switch goes back" "||false 0|start the box to turn it on; had root before (recreate the box to make it clean)" \
     "$(ui_alert_title)|$(sudo_calls)|$(row)"
+edit '(.boxes[] | select(.box.name == "lb")).sudo = {on: false, keep: false, hadRoot: false, image: false}'
+poll 1
+check "a stopped box that never had it: why the switch is off limits" "false 0|start the box to turn it on" "$(row)"
 edit '(.boxes[] | select(.box.name == "lb")) |= . + {state: "running", running: true, pid: 4242} | (.boxes[] | select(.box.name == "lb")).sudo = {on: false, keep: false, hadRoot: false, image: true}'
 poll 1
-check "sudo from its image: on, and not to be clicked" "1|true 0|from its image" "$(row)"
+check "sudo from its image: on, and not to be clicked" "true 0|from its image" "$(row)"
 clear_alerts
 switch true
 switch false
@@ -180,25 +182,25 @@ section "while agent-vm works"
 edit '(.boxes[] | select(.box.name == "lb")).sudo = {on: false, keep: false, hadRoot: false, image: false}'
 "$PB" "agentvm_box_sudo_turning_$UUID" set "$$ on lb"
 poll 1
-check "turning on: the switch on and off limits, and the row says so" "1|true 0|turning on..." "$(row)"
+check "turning on: the switch on and off limits, and the row says so" "true 0|turning on..." "$(row)"
 "$PB" "agentvm_box_sudo_turning_$UUID" set "$$ on other"
 select_box lb
-check "another box's is not this one's" "1|false 1|" "$(row)"
+check "another box's is not this one's" "false 1|" "$(row)"
 edit '(.boxes[] | select(.box.name == "lb")).sudo = {on: true, keep: false, hadRoot: true, image: false}'
 "$PB" "agentvm_box_sudo_turning_$UUID" set "$$ off lb"
 poll 1
-check "turning off" "1|false 0|turning off..." "$(row)"
+check "turning off" "false 0|turning off..." "$(row)"
 ( exit 0 ) &
 gone=$!
 wait "$gone"
 "$PB" "agentvm_box_sudo_turning_$UUID" set "$gone off lb"
 select_box lb
-check "a handler that was killed turns nothing: the row as status says" "1|true 1|until the box stops" "$(row)"
+check "a handler that was killed turns nothing: the row as status says" "true 1|until the box stops" "$(row)"
 "$PB" "agentvm_box_sudo_turning_$UUID" set ""
 "$PB" "agentvm_busy_$UUID" set "click-$$"
 : > "$FAKE_AGENTVM_DIR/log"
 switch false
-check "a click while another is worked on changes nothing, and the switch goes back" "|1|true 1|until the box stops" "$(sudo_calls)|$(row)"
+check "a click while another is worked on changes nothing, and the switch goes back" "|true 1|until the box stops" "$(sudo_calls)|$(row)"
 "$PB" "agentvm_busy_$UUID" set ""
 
 section "a refusal is said in agent-vm's words"
@@ -210,7 +212,7 @@ switch true
 omc_run AgentVM.main.box.sudo.on.confirmed
 check "an alert"                "Sudo in box lb was not turned on" "$(ui_alert_title)"
 check "  with agent-vm's message" "box lb was left as it was: it is starting, and sudo can be turned on once it runs; try again in a moment" "$(ui_alert_message)"
-check "  the row as status says" "1|false 1|" "$(row)"
+check "  the row as status says" "false 1|" "$(row)"
 /bin/rm -f "$FAKE_AGENTVM_DIR/fail-box-sudo"
 
 section "the window is painted again while agent-vm is read"

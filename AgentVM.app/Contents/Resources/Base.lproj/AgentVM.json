@@ -229,8 +229,8 @@
                               { "type": "Text", "id": 352, "properties": { "text": "", "textSelection": "enabled" } },
                               { "type": "Button", "id": 361, "properties": { "title": "Details...", "controlSize": "small", "actionID": "AgentVM.main.box.network", "help": "Show what the box may reach and what it contacted" } }
                             ] } ] },
-                            { "type": "LabeledContent", "id": 370, "properties": { "title": "Sudo", "hidden": true }, "children": [ { "type": "HStack", "properties": { "spacing": 8.0, "frame": { "maxWidth": "infinity", "alignment": "leading" } }, "children": [
-                              { "type": "Toggle", "id": 368, "properties": { "title": "", "style": "switch", "controlSize": "mini", "labelsHidden": true, "accessibilityLabel": "Sudo", "disabled": true, "actionID": "AgentVM.main.box.sudo", "help": "Sudo without a password for the box user: every program in the box can then become root" } },
+                            { "type": "LabeledContent", "properties": { "title": "Allow sudo" }, "children": [ { "type": "HStack", "properties": { "spacing": 8.0, "frame": { "maxWidth": "infinity", "alignment": "leading" } }, "children": [
+                              { "type": "Toggle", "id": 368, "properties": { "title": "", "style": "switch", "controlSize": "mini", "labelsHidden": true, "accessibilityLabel": "Allow sudo", "disabled": true, "actionID": "AgentVM.main.box.sudo", "help": "Sudo without a password for the box user: every program in the box can then become root" } },
                               { "type": "Text", "id": 367, "properties": { "text": "", "textSelection": "enabled" } }
                             ] } ] },
                             { "type": "LabeledContent", "properties": { "title": "Project folder" }, "children": [ { "type": "Text", "id": 353, "properties": { "text": "", "textSelection": "enabled", "frame": { "maxWidth": "infinity", "alignment": "leading" } } } ] },

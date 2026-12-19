@@ -4,7 +4,7 @@
 # walks the paths a user does: the first launch with no agent-vm (Get started), then a main window
 # on a store, and the New Image and New Box windows through every step up to Build and Create.
 # It never clicks Build or Create, and it checks that nothing that makes an image, a box or a job
-# reached agent-vm.
+# reached agent-vm. Last, after that check, it turns the Allow sudo switch of a box on and off.
 #
 # NO REAL agent-vm RUNS. The harness gives the app a private $HOME, so at launch the library finds
 # no ~/.local/bin/agent-vm there and shows Get started. The test then points the app's own
@@ -214,3 +214,68 @@ check "the window is gone, the main window is not" "$main" "$(itest_windows | /u
 section "Nothing reached agent-vm that makes or changes anything"
 check "only reads reached agent-vm: nothing made, started, changed or deleted" "" "$(made)"
 check_contains "the main window was still reading the store" "status --json" "$(fake_log)"
+
+# -----------------------------------------------------------------------------------------------
+section "Allow sudo: the switch of a box's pane"
+sudo_row() { # the switch, whether it can be clicked, and the text after it
+    printf '%s %s|%s\n' "$(itest_value "$main" "$MAIN_BOX_SUDO_SWITCH_ID")" \
+        "$(enabled "$main" "$MAIN_BOX_SUDO_SWITCH_ID")" "$(itest_value "$main" "$MAIN_BOX_SUDO_ID")"
+}
+wait_sudo_row() { # <row> [seconds]  ->  the row once it is that one, or as it is after the time
+    local _deadline=$(( SECONDS + ${2:-40} ))
+    local _row="$(sudo_row)"
+    while [ "$_row" != "$1" ] && [ "$SECONDS" -lt "$_deadline" ]; do
+        /bin/sleep 0.5
+        _row="$(sudo_row)"
+    done
+    printf '%s\n' "$_row"
+}
+click_sudo() { # <true|false>: the switch moves with the click, then its handler runs
+    itest_set_value "$main" "$MAIN_BOX_SUDO_SWITCH_ID" "$1" > /dev/null
+    itest_click "$main" "$MAIN_BOX_SUDO_SWITCH_ID" > /dev/null
+}
+answer_sudo() { # <command>: the question closes, then the button's command runs. An alert left open
+    # would keep the app from quitting at the end.
+    itest_call actionui.dismissDialog "{\"window\": \"$main\"}" > /dev/null
+    itest_run "$1" --window "$main" > /dev/null
+}
+select_box() {
+    select_named "$main" "$MAIN_BOXES_ID" "$1"
+    itest_click "$main" "$MAIN_BOXES_ID" > /dev/null
+}
+# The store with a Linux box, lb, first stopped; the poll loop reads it.
+store_with_lb() { # <jq filter for lb's entry>
+    "$jq" "(.boxes[] | select(.box.name == \"lb\")) |= ($1)" "$tests_dir/fixtures/agentvm/status-mixed.json" > "$fake_dir/status.new"
+    /bin/mv "$fake_dir/status.new" "$fake_dir/status.json"
+}
+/bin/cp "$tests_dir/fixtures/agentvm/box-info-linux.json" "$fake_dir/box-info-lb.json"
+store_with_lb .
+deadline=$(( SECONDS + 40 ))
+while [ "$SECONDS" -lt "$deadline" ]; do
+    names="$(row_names "$main" "$MAIN_BOXES_ID")"
+    case "|$names|" in *"|lb|"*) break ;; esac
+    /bin/sleep 0.5
+done
+select_box s3
+check "a macOS box: off limits, and why" "false 0|for Linux boxes only" "$(wait_sudo_row "false 0|for Linux boxes only")"
+select_box lb
+check "a stopped Linux box: off limits, and why" "false 0|start the box to turn it on" "$(wait_sudo_row "false 0|start the box to turn it on")"
+store_with_lb '. + {state: "running", running: true, pid: 4242, startedAt: "2026-09-29T14:02:10Z"}'
+check "once it runs, the switch can be clicked" "false 1|" "$(wait_sudo_row "false 1|")"
+click_sudo true
+settle 2
+check "switched on: it stays on behind the question" "true 1|" "$(sudo_row)"
+check "  and nothing is turned on yet" "" "$(fake_log | /usr/bin/grep '^box sudo')"
+answer_sudo AgentVM.main.box.sudo.canceled
+check "Cancel puts it back" "false 1|" "$(wait_sudo_row "false 1|")"
+click_sudo true
+settle 2
+answer_sudo AgentVM.main.box.sudo.on.confirmed
+check "Turn On: on until the box stops" "true 1|until the box stops" "$(wait_sudo_row "true 1|until the box stops")"
+# The window is painted to the end first: until then a click is dropped (wizard_enter).
+settle 2
+click_sudo false
+check "switched off, without a question" "false 1|had root before (recreate the box to make it clean)" \
+    "$(wait_sudo_row "false 1|had root before (recreate the box to make it clean)")"
+check "  as agent-vm was asked" "box sudo lb on --json|box sudo lb off --json" \
+    "$(fake_log | /usr/bin/grep '^box sudo' | /usr/bin/paste -sd '|' -)"
