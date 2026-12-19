@@ -107,11 +107,10 @@ MAIN_BOX_CREATED_ID=358
 MAIN_BOX_FOLDER_ID=359
 MAIN_BOX_SPACE_ID=360
 MAIN_BOX_MEMORY_ID=366
-# The Sudo row (a Linux box's only): the row itself, its text, Turn On... and Turn Off.
+# The Sudo row (a Linux box's only): the row itself, its switch, and the text after the switch.
 MAIN_BOX_SUDO_ROW_ID=370
+MAIN_BOX_SUDO_SWITCH_ID=368
 MAIN_BOX_SUDO_ID=367
-MAIN_BOX_SUDO_ON_ID=368
-MAIN_BOX_SUDO_OFF_ID=369
 
 MAIN_IMAGES_ID=411
 MAIN_IMAGES_FOOTER_ID=412
@@ -624,6 +623,8 @@ main_offer_access() {
     local _name="$(main_access_lost "$1" "$2" | /usr/bin/sed -n '1p')"
     agentvm_valid_name "$_name" || return 0
     ui_set access_offer "$1" "$_name"
+    # It takes the place of an open question about sudo (main_alert).
+    ui_set box_sudo "$1" ""
     "$dialog" "$1" omc_window omc_present_alert "Image $_name lost Full Disk Access in its update" \
         "Until it is granted again, programs in new boxes made from $_name wait on a macOS question when they open Desktop, Documents or Downloads." \
         "Later:cancel:" "Grant It Again...::AgentVM.main.image.access.offered"
@@ -1660,14 +1661,6 @@ main_paint_box_detail() {
         esac
         "$dialog" "$_uuid" "$MAIN_BOX_NETWORK_ID" "$_text"
 
-        # Sudo: a Linux box's only (agent-vm says nothing of it for a macOS box).
-        if [ "$_kind" = "linux" ] && [ "${_sudo:--}" != "-" ]; then
-            "$dialog" "$_uuid" "$MAIN_BOX_SUDO_ID" "$(main_box_sudo_text "$_sudo" "$_had_root")"
-            ui_show "$_uuid" "$MAIN_BOX_SUDO_ROW_ID" 1
-        else
-            ui_show "$_uuid" "$MAIN_BOX_SUDO_ROW_ID" 0
-        fi
-
         _text="none"
         if [ "$_project" != "-" ]; then
             _text="$(agentvm_display_path "$_project")"
@@ -1767,48 +1760,102 @@ main_paint_box_detail() {
         # The Rename button beside the name: agent-vm renames a stopped box only, and not one that is
         # deleted when it stops.
         ui_enable "$_uuid" "$MAIN_BOX_RENAME_ID" "$(( _stopped * _kept * _free ))"
-        # Sudo: turned on in a running box that has none; turned off where it is the box's own, at
-        # once in a running box, and in a stopped one whose rule was kept (it goes at the start).
-        local _sudo_off=0 _sudo_own=0
-        [ "$_sudo" = "off" ] && _sudo_off=1
-        { [ "$_sudo" = "on" ] || [ "$_sudo" = "kept" ]; } && _sudo_own=1
-        ui_enable "$_uuid" "$MAIN_BOX_SUDO_ON_ID" "$(( _running * _sudo_off * _free ))"
-        ui_enable "$_uuid" "$MAIN_BOX_SUDO_OFF_ID" "$(( (_running + _stopped) * _sudo_own * _free ))"
+        # A Linux box's only (agent-vm says nothing of sudo for a macOS box).
+        if [ "$_kind" = "linux" ] && [ "${_sudo:--}" != "-" ]; then
+            main_paint_box_sudo "$_uuid" "$_name" "$_sudo" "$_had_root"
+            ui_show "$_uuid" "$MAIN_BOX_SUDO_ROW_ID" 1
+        else
+            ui_show "$_uuid" "$MAIN_BOX_SUDO_ROW_ID" 0
+        fi
     }
 }
 
-# main_box_sudo_text <sudo> <hadRoot>  ->  the Sudo row's text, from columns 27 and 28 of the box's
-# row: whether its user has sudo, for how long, and, once it had it, that it had root.
-main_box_sudo_text() {
-    local _text
-    case "$1" in
-        on)    _text="on until the box stops" ;;
-        kept)  _text="on, kept across restarts" ;;
-        image) _text="on, from its image" ;;
-        *)     _text="off" ;;
+# main_paint_box_sudo <uuid> <name> <sudo> <hadRoot>  ->  the Sudo row's switch and the text after
+# it, from columns 27 and 28 of the box's row. The switch is on while the box user has sudo, and
+# can be clicked when agent-vm would turn it the other way (main_box_sudo_askable). Two things come
+# before what the row says, so that the switch does not jump back under the user's click: while a
+# handler turns sudo, the switch is where it is going, and off limits; while the question before
+# turning it on is open, it is on (Cancel paints again).
+main_paint_box_sudo() {
+    local _on=false _enabled=0 _way=on
+    local _text="$(main_box_sudo_text "$3" "$4")"
+    case "$3" in
+        on|kept)
+            _on=true
+            _way=off ;;
+        image)
+            _on=true ;;
     esac
-    [ "$2" = "true" ] && [ "$1" != "on" ] && [ "$1" != "kept" ] && _text="$_text; had root, Recreate makes it clean"
+    local _turning="$(main_box_sudo_turning "$1" "$2")"
+    if [ -n "$_turning" ]; then
+        _on=false
+        [ "$_turning" = "on" ] && _on=true
+        _text="turning $_turning..."
+    else
+        main_box_sudo_askable "$1" "$2" "$_way" && _enabled=1
+        [ "$(ui_get box_sudo "$1")" = "$2" ] && _on=true
+    fi
+    "$dialog" "$1" "$MAIN_BOX_SUDO_SWITCH_ID" "$_on"
+    ui_enable "$1" "$MAIN_BOX_SUDO_SWITCH_ID" "$_enabled"
+    "$dialog" "$1" "$MAIN_BOX_SUDO_ID" "$_text"
+}
+
+# main_box_sudo_text <sudo> <hadRoot>  ->  what the switch does not say: for how long the box user
+# has sudo, or where it is from, and, once the box's own rule is off again, that the box had root.
+# Nothing for a box that never had it.
+main_box_sudo_text() {
+    local _text=""
+    case "$1" in
+        on)    _text="until the box stops" ;;
+        kept)  _text="kept across restarts" ;;
+        image) _text="from its image" ;;
+    esac
+    [ "$2" = "true" ] && [ "$1" != "on" ] && [ "$1" != "kept" ] \
+        && _text="${_text:+$_text; }had root before (recreate the box to make it clean)"
     printf '%s\n' "$_text"
 }
 
+# main_box_sudo_turning <uuid> <name>  ->  "on" or "off" while a handler turns the box's sudo that
+# way (main_box_sudo), else nothing. The mark names the handler's process: one that is gone (a
+# handler that was killed) turns nothing.
+main_box_sudo_turning() {
+    local _mark="$(ui_get box_sudo_turning "$1")"
+    local _pid="${_mark%% *}"
+    local _rest="${_mark#* }"
+    case "$_pid" in
+        ''|0*|*[!0123456789]*) return 0 ;;
+    esac
+    [ "${_rest#* }" = "$2" ] || return 0
+    kill -0 "$_pid" 2>/dev/null || return 0
+    printf '%s\n' "${_rest%% *}"
+}
+
 # main_box_sudo <uuid> <name> <on|keep|off>  ->  turns the box's sudo that way (agentvm_box_sudo),
-# then reads status again and repaints, so the row shows what agent-vm now says. A refusal is
-# said in an alert, in agent-vm's words.
+# with the row saying so meanwhile: it takes about a second, but a box that stops answering can
+# hold it up for minutes. Then reads status again and repaints, so the row shows what agent-vm now
+# says. A refusal is said in an alert, in agent-vm's words.
 main_box_sudo() {
+    local _way="on"
+    [ "$3" = "off" ] && _way="off"
+    ui_set box_sudo_turning "$1" "$$ $_way $2"
+    main_paint_box_detail "$1"
     agentvm_box_sudo "$2" "$3"
     local _status=$?
     if [ "$_status" -ne 0 ]; then
-        local _what="turned on"
-        [ "$3" = "off" ] && _what="turned off"
+        local _what="turned $_way"
         main_alert "$1" "Sudo in box $2 was not $_what" "$(agentvm_last_error "$_status")"
     fi
     main_read_status "$1"
+    # After the reading: a repaint before it would show the rows from before the change.
+    ui_set box_sudo_turning "$1" ""
     main_paint "$1"
     return "$_status"
 }
 
 # main_box_sudo_askable <uuid> <name> <on|off>  ->  0 when sudo can be turned that way in the box
-# now, from the rows just read (the rules main_paint_box_detail enables Turn On... and Turn Off by).
+# now, from the rows last read: on in a running box that has none; off where it is the box's own,
+# at once in a running box, and in a stopped one whose rule was kept (it goes at the next start).
+# Not while a job holds the box.
 main_box_sudo_askable() {
     local _row="$(main_row "$1" boxes "$2")"
     [ -n "$_row" ] || return 1
@@ -1870,8 +1917,11 @@ main_image_renamable() {
     return 0
 }
 
-# main_alert <uuid> <title> <message>  ->  an alert on the window with an OK button.
+# main_alert <uuid> <title> <message>  ->  an alert on the window with an OK button. A window shows
+# one alert, the newest: an open question about sudo is gone without an answer, so it is forgotten,
+# or the Sudo switch would stay on (main_paint_box_sudo).
 main_alert() {
+    ui_set box_sudo "$1" ""
     "$dialog" "$1" omc_window omc_present_alert "$2" "$3" "OK::"
 }
 

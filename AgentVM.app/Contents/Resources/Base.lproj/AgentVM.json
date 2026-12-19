@@ -230,9 +230,8 @@
                               { "type": "Button", "id": 361, "properties": { "title": "Details...", "controlSize": "small", "actionID": "AgentVM.main.box.network", "help": "Show what the box may reach and what it contacted" } }
                             ] } ] },
                             { "type": "LabeledContent", "id": 370, "properties": { "title": "Sudo", "hidden": true }, "children": [ { "type": "HStack", "properties": { "spacing": 8.0, "frame": { "maxWidth": "infinity", "alignment": "leading" } }, "children": [
-                              { "type": "Text", "id": 367, "properties": { "text": "", "textSelection": "enabled", "help": "Sudo without a password for the box user. Once it was on, only Recreate makes the box clean" } },
-                              { "type": "Button", "id": 368, "properties": { "title": "Turn On...", "controlSize": "small", "disabled": true, "actionID": "AgentVM.main.box.sudo.on", "help": "Let every program in the box become root" } },
-                              { "type": "Button", "id": 369, "properties": { "title": "Turn Off", "controlSize": "small", "disabled": true, "actionID": "AgentVM.main.box.sudo.off", "help": "Take the box user's sudo away" } }
+                              { "type": "Toggle", "id": 368, "properties": { "title": "", "style": "switch", "controlSize": "mini", "labelsHidden": true, "accessibilityLabel": "Sudo", "disabled": true, "actionID": "AgentVM.main.box.sudo", "help": "Sudo without a password for the box user: every program in the box can then become root" } },
+                              { "type": "Text", "id": 367, "properties": { "text": "", "textSelection": "enabled" } }
                             ] } ] },
                             { "type": "LabeledContent", "properties": { "title": "Project folder" }, "children": [ { "type": "Text", "id": 353, "properties": { "text": "", "textSelection": "enabled", "frame": { "maxWidth": "infinity", "alignment": "leading" } } } ] },
                             { "type": "LabeledContent", "properties": { "title": "Programs running" }, "children": [ { "type": "HStack", "properties": { "spacing": 8.0, "frame": { "maxWidth": "infinity", "alignment": "leading" } }, "children": [

@@ -506,7 +506,7 @@ agentvm_box_delete() {
 # agent-vm writes the rule into a running box only, so it refuses `on` for a box that does not
 # run, and any of them for a macOS box. Off takes the rule away at once from a running box; a
 # stopped box's goes at its next start. The box's record keeps that it had root until it is
-# recreated. A few seconds at most, so not a job.
+# recreated. About a second, unless the box stops answering, so not a job.
 agentvm_box_sudo() {
     _agentvm_need_name box "$1" || return $?
     case "$2" in
