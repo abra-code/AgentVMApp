@@ -1,7 +1,3 @@
-Built with OMC:\
-<https://github.com/abra-code/OMC>\
-*OMC is a low-code app builder for macOS*
+Built with [Command Workshop](https://github.com/abra-code/OMC), a low-code toolkit for creating apps with scripts.
 
-Built with ActionUI:\
-<https://github.com/abra-code/ActionUI>\
-*ActionUI is a JSON to SwiftUI interface builder*
+Uses [ActionUI](https://github.com/abra-code/ActionUI) to create native user interface from JSON.
