@@ -79,8 +79,6 @@ MAIN_BOX_NAME_ID=321
 MAIN_BOX_STATE_ID=322
 MAIN_BOX_MAINTENANCE_ID=323
 MAIN_BOX_PROGRESS_ID=324
-MAIN_RUNNING_BOX_ACTIONS_ID=330
-MAIN_STOPPED_BOX_ACTIONS_ID=340
 MAIN_BOX_STOP_ID=331
 MAIN_BOX_VIEW_ID=332
 MAIN_BOX_SHELL_ID=334
@@ -1111,8 +1109,8 @@ main_guest() {
 # main_has_screen <uuid> <boxes|images> <name>  ->  0 when that box or image has a screen to show,
 # from the cached rows: a macOS one always, a Linux one when a recipe gave its image a desktop
 # (agent-vm's `screen`); 1 when it has none, or is not listed. agent-vm's own rule, and the one
-# rule View is shown, enabled and run by. A box's own is read, not its image's: a box copies it
-# when it is made or recreated.
+# rule View is enabled and run by, and, for an image, shown by. A box's own is read, not its
+# image's: a box copies it when it is made or recreated.
 main_has_screen() {
     local _guest=12 _screen=15
     if [ "$2" = "boxes" ]; then
@@ -1622,13 +1620,15 @@ main_paint_box_detail() {
             "$dialog" "$_uuid" "$MAIN_BOX_STATE_ID" "$(main_box_state_text "$_state" "$_started" "$_owner" "$_execs" "$_error")"
             ui_show "$_uuid" "$MAIN_BOX_PROGRESS_ID" 0
         fi
+        # Start and Stop take turns in one place. The buttons after them, Connect and View, stay, and
+        # are off while they do not apply.
         case "$_state" in
             running|starting|unresponsive)
-                ui_show "$_uuid" "$MAIN_STOPPED_BOX_ACTIONS_ID" 0
-                ui_show "$_uuid" "$MAIN_RUNNING_BOX_ACTIONS_ID" 1 ;;
+                ui_show "$_uuid" "$MAIN_BOX_START_ID" 0
+                ui_show "$_uuid" "$MAIN_BOX_STOP_ID" 1 ;;
             *)
-                ui_show "$_uuid" "$MAIN_RUNNING_BOX_ACTIONS_ID" 0
-                ui_show "$_uuid" "$MAIN_STOPPED_BOX_ACTIONS_ID" 1 ;;
+                ui_show "$_uuid" "$MAIN_BOX_STOP_ID" 0
+                ui_show "$_uuid" "$MAIN_BOX_START_ID" 1 ;;
         esac
 
         # What the box was made with: a macOS box its version and build, a Linux box its system in
@@ -1742,15 +1742,12 @@ main_paint_box_detail() {
         [ "$_disposable" = "true" ] && _kept=0
         ui_enable "$_uuid" "$MAIN_BOX_STOP_ID" "$(( _stoppable * _free ))"
         ui_enable "$_uuid" "$MAIN_BOX_START_ID" "$(( _stopped * _free ))"
-        # View, last among the buttons of a running box, is shown for a box that has a screen
-        # (main_has_screen): every macOS box, and a Linux box with a screen of its own (its
-        # image's desktop when the box was made or recreated).
-        if main_has_screen "$_uuid" boxes "$_name"; then
-            ui_show "$_uuid" "$MAIN_BOX_VIEW_ID" 1
-        else
-            ui_show "$_uuid" "$MAIN_BOX_VIEW_ID" 0
-        fi
-        ui_enable "$_uuid" "$MAIN_BOX_VIEW_ID" "$(( _running * _free ))"
+        # View is for a running box that has a screen (main_has_screen): every macOS box, and a
+        # Linux box with a screen of its own (its image's desktop when the box was made or
+        # recreated).
+        local _screen_on=0
+        main_has_screen "$_uuid" boxes "$_name" && _screen_on=1
+        ui_enable "$_uuid" "$MAIN_BOX_VIEW_ID" "$(( _running * _screen_on * _free ))"
         ui_enable "$_uuid" "$MAIN_BOX_SHELL_ID" "$(( _running * _free ))"
         # avm starts a stopped box itself.
         ui_enable "$_uuid" "$MAIN_BOX_AGENT_ID" "$(( (_running + _stopped) * _kept * _free ))"

@@ -450,6 +450,12 @@ section "a Linux box"
 visible() {
     [ "$(ui_visible "$1")" = "1" ] && echo 1 || echo 0
 }
+
+# in_view <view-id>  ->  0 when a handler hid the view, else 1: for views the window shows from the
+# start, which no handler need show.
+in_view() {
+    [ "$(ui_visible "$1")" = "0" ] && echo 0 || echo 1
+}
 fake_reset
 /usr/bin/jq '(.boxes[] | select(.box.name == "lb" or .box.name == "s3")) |= . + {state: "running", running: true, pid: 4242, startedAt: "2026-09-29T14:02:10Z"}
     | .runningVMs = {count: 2, limit: 2, linuxBoxes: 1}' "$FIXTURES_AGENTVM/status-mixed.json" > "$FAKE_AGENTVM_DIR/status.json"
@@ -471,7 +477,7 @@ check "  a box with the Mac's page size says that, whatever its image has" \
 poll 1
 check "its space, and its own"  "2.0 GB; Delete frees 160 MB" "$(ui_value "$MAIN_BOX_SPACE_ID")"
 check "it runs: Stop and Connect are on" "1 1" "$(enabled "$MAIN_BOX_STOP_ID") $(enabled "$MAIN_BOX_SHELL_ID")"
-check "  and View is shown and on: the box has a screen, from its image's desktop" "1 1" "$(visible "$MAIN_BOX_VIEW_ID") $(enabled "$MAIN_BOX_VIEW_ID")"
+check "  and View is shown and on: the box has a screen, from its image's desktop" "1 1" "$(in_view "$MAIN_BOX_VIEW_ID") $(enabled "$MAIN_BOX_VIEW_ID")"
 alerts_reset
 : > "$FAKE_AGENTVM_DIR/log"
 omc_run AgentVM.main.box.view
@@ -481,14 +487,14 @@ check "  View asks for its screen, with keys and clicks reaching the box" "box v
 /usr/bin/jq '(.boxes[] | select(.box.name == "lb")).box |= del(.screen) | (.images[] | select(.name == "deb")).screen = true' \
     "$FAKE_AGENTVM_DIR/status.json" > "$FAKE_AGENTVM_DIR/status.new" && /bin/mv "$FAKE_AGENTVM_DIR/status.new" "$FAKE_AGENTVM_DIR/status.json"
 poll 1
-check "a Linux box with no screen of its own, whose image has one now: View is not shown" "0" "$(ui_visible "$MAIN_BOX_VIEW_ID")"
-# The handler behind View, run as a URL naming it would run it: the button is not shown.
+check "a Linux box with no screen of its own, whose image has one now: View is shown and off" "1 0" "$(in_view "$MAIN_BOX_VIEW_ID") $(enabled "$MAIN_BOX_VIEW_ID")"
+# The handler behind View, run as a URL naming it would run it: the button is off.
 alerts_reset
 : > "$FAKE_AGENTVM_DIR/log"
 omc_run AgentVM.main.box.view
 check "View, however it came to run, asks agent-vm nothing and says nothing" "|" "$(fake_log)|$(ui_alert_title)"
 select_box s3
-check "a macOS box selected after it has View again, shown and on" "1 1" "$(visible "$MAIN_BOX_VIEW_ID") $(enabled "$MAIN_BOX_VIEW_ID")"
+check "a macOS box selected after it has View on again" "1 1" "$(in_view "$MAIN_BOX_VIEW_ID") $(enabled "$MAIN_BOX_VIEW_ID")"
 check "  and its image with the macOS it was made with" "dev-acp (macOS 27.0, 26A428)" "$(ui_value "$MAIN_BOX_IMAGE_ID")"
 : > "$FAKE_AGENTVM_DIR/log"
 omc_run AgentVM.main.box.view
@@ -498,6 +504,8 @@ omc_run AgentVM.main.activated
 select_box lb
 check "stopped: Start, Run an Agent, Recreate and Delete, as for a macOS box" "1 1 1 1" \
     "$(enabled "$MAIN_BOX_START_ID") $(enabled "$MAIN_BOX_AGENT_ID") $(enabled "$MAIN_BOX_RECREATE_ID") $(enabled "$MAIN_BOX_DELETE_ID")"
+check "  Connect and View stay in view, off" "1 0 1 0" \
+    "$(in_view "$MAIN_BOX_SHELL_ID") $(enabled "$MAIN_BOX_SHELL_ID") $(in_view "$MAIN_BOX_VIEW_ID") $(enabled "$MAIN_BOX_VIEW_ID")"
 
 section "the Logs row: where agent-vm keeps what a box ran and contacted"
 # The row points to the files in the box's folder, and nothing is read from them. The folders are

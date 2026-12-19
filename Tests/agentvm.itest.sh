@@ -259,6 +259,10 @@ done
 select_box s3
 check "a macOS box: off limits, and why" "false 0|for Linux boxes only" "$(wait_sudo_row "false 0|for Linux boxes only")"
 select_box lb
+check "  Start, Connect and View are there, Stop is not" "1 1 1 0" \
+    "$(shown "$main" "$MAIN_BOX_START_ID") $(shown "$main" "$MAIN_BOX_SHELL_ID") $(shown "$main" "$MAIN_BOX_VIEW_ID") $(shown "$main" "$MAIN_BOX_STOP_ID")"
+check "  and Connect and View are off: the box is stopped" "0 0" \
+    "$(enabled "$main" "$MAIN_BOX_SHELL_ID") $(enabled "$main" "$MAIN_BOX_VIEW_ID")"
 check "a stopped Linux box: off limits, and why" "false 0|start the box to turn it on" "$(wait_sudo_row "false 0|start the box to turn it on")"
 store_with_lb '. + {state: "running", running: true, pid: 4242, startedAt: "2026-09-29T14:02:10Z"}'
 check "once it runs, the switch can be clicked" "false 1|" "$(wait_sudo_row "false 1|")"

@@ -187,30 +187,12 @@
                           "type": "HStack",
                           "properties": { "spacing": 8.0 },
                           "children": [
-                            {
-                              "type": "ZStack",
-                              "properties": { "alignment": "leading" },
-                              "children": [
-                                {
-                                  "type": "HStack",
-                                  "id": 330,
-                                  "properties": { "hidden": true, "spacing": 8.0 },
-                                  "children": [
-                                    { "type": "Button", "id": 331, "properties": { "title": "Stop", "systemImage": "stop.fill", "imageScale": "large", "disabled": true, "actionID": "AgentVM.main.box.stop", "help": "Shut down the box" } },
-                                    { "type": "Button", "id": 334, "properties": { "title": "Connect", "systemImage": "apple.terminal.fill", "imageScale": "large", "disabled": true, "actionID": "AgentVM.main.box.shell", "help": "Open a shell in the box in Terminal." } },
-                                    { "type": "Button", "id": 332, "properties": { "title": "View", "systemImage": "macwindow", "imageScale": "large", "disabled": true, "actionID": "AgentVM.main.box.view", "help": "Show the box's screen" } }
-                                  ]
-                                },
-                                {
-                                  "type": "HStack",
-                                  "id": 340,
-                                  "properties": { "hidden": true, "spacing": 8.0 },
-                                  "children": [
-                                    { "type": "Button", "id": 341, "properties": { "title": "Start", "systemImage": "play.fill", "imageScale": "large", "disabled": true, "actionID": "AgentVM.main.box.start", "help": "Start the box" } }
-                                  ]
-                                }
-                              ]
-                            }
+                            { "type": "ZStack", "properties": { "alignment": "leading" }, "children": [
+                              { "type": "Button", "id": 341, "properties": { "title": "Start", "systemImage": "play.fill", "imageScale": "large", "disabled": true, "actionID": "AgentVM.main.box.start", "help": "Start the box" } },
+                              { "type": "Button", "id": 331, "properties": { "title": "Stop", "systemImage": "stop.fill", "imageScale": "large", "hidden": true, "disabled": true, "actionID": "AgentVM.main.box.stop", "help": "Shut down the box" } }
+                            ] },
+                            { "type": "Button", "id": 334, "properties": { "title": "Connect", "systemImage": "apple.terminal.fill", "imageScale": "large", "disabled": true, "actionID": "AgentVM.main.box.shell", "help": "Open a shell in the box in Terminal (the box must be running)" } },
+                            { "type": "Button", "id": 332, "properties": { "title": "View", "systemImage": "macwindow", "imageScale": "large", "disabled": true, "actionID": "AgentVM.main.box.view", "help": "Show the box's screen (the box must be running, and a Linux box needs a desktop)" } }
                           ]
                         },
                         {

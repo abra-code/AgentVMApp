@@ -3,8 +3,8 @@
 # View, in the box detail pane: the running box's screen in a window its supervisor owns, so
 # it returns at once and closing the window leaves the box running. Keys and clicks reach the
 # box; the window of a macOS box has a Type Password button, that of a Linux box none (its
-# account has no password). A Linux box without a desktop has no screen: the button is not
-# shown for one, and agent-vm is not asked for one however this handler came to run.
+# account has no password). A Linux box without a desktop has no screen: the button is off for
+# one, and agent-vm is not asked for one however this handler came to run.
 
 . "$OMC_APP_BUNDLE_PATH/Contents/Resources/Scripts/lib.agentvm.main.sh"
 

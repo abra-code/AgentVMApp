@@ -102,6 +102,18 @@ visible() {
     [ "$(ui_visible "$1")" = "1" ] && echo 1 || echo 0
 }
 
+# in_view <view-id>  ->  0 when a handler hid the view, else 1: for views the window shows from the
+# start, which no handler need show.
+in_view() {
+    [ "$(ui_visible "$1")" = "0" ] && echo 0 || echo 1
+}
+
+# actions  ->  Start, Stop, Connect and View of the box pane, each shown (1) or not.
+actions() {
+    printf '%s %s %s %s\n' "$(visible "$MAIN_BOX_START_ID")" "$(visible "$MAIN_BOX_STOP_ID")" \
+        "$(in_view "$MAIN_BOX_SHELL_ID")" "$(in_view "$MAIN_BOX_VIEW_ID")"
+}
+
 # -----------------------------------------------------------------------------------------------
 section "opening, with images and boxes: the Status face"
 use_fake
@@ -346,7 +358,7 @@ check "the detail pane replaces the placeholder" "0 1" "$(visible "$MAIN_BOX_NON
 check "its name"               "s3" "$(ui_value "$MAIN_BOX_NAME_ID")"
 check "how long it has run"    "Running for 1 h 5 min" "$(ui_value "$MAIN_BOX_STATE_ID")"
 check "nothing to maintain"    "" "$(ui_value "$MAIN_BOX_MAINTENANCE_ID")"
-check "a running box's actions" "1 0" "$(visible "$MAIN_RUNNING_BOX_ACTIONS_ID") $(visible "$MAIN_STOPPED_BOX_ACTIONS_ID")"
+check "a running box: Stop in the place of Start, then Connect and View" "0 1 1 1" "$(actions)"
 check "its image, with the macOS it was made with" "dev-acp (macOS 27.0, 26A428)" "$(ui_value "$MAIN_BOX_IMAGE_ID")"
 check "the network"            "allowlist, 6 rules" "$(ui_value "$MAIN_BOX_NETWORK_ID")"
 check "the project folder"     "/Users/you/src/app" "$(ui_value "$MAIN_BOX_PROJECT_ID")"
@@ -360,7 +372,7 @@ check "its folder"             "/Users/you/Library/Application Support/agent-vm/
 section "an unresponsive box's details"
 select_box try1
 check "not responding, and why" "Not responding: no answer from the supervisor within 5 s" "$(ui_value "$MAIN_BOX_STATE_ID")"
-check "  a running box's actions, since it may still hold its VM" "1 0" "$(visible "$MAIN_RUNNING_BOX_ACTIONS_ID") $(visible "$MAIN_STOPPED_BOX_ACTIONS_ID")"
+check "  Stop in the place of Start, since it may still hold its VM" "0 1 1 1" "$(actions)"
 check "  no network record: open" "open" "$(ui_value "$MAIN_BOX_NETWORK_ID")"
 check "  no owner"             "nobody (runs until stopped)" "$(ui_value "$MAIN_BOX_OWNER_ID")"
 check "  no program"           "none" "$(ui_value "$MAIN_BOX_PROGRAMS_ID")"
@@ -368,7 +380,7 @@ check "  no program"           "none" "$(ui_value "$MAIN_BOX_PROGRAMS_ID")"
 section "a stopped disposable box's details"
 select_box cadabra-spike
 check "stopped"                "Stopped" "$(ui_value "$MAIN_BOX_STATE_ID")"
-check "  a stopped box's actions" "0 1" "$(visible "$MAIN_RUNNING_BOX_ACTIONS_ID") $(visible "$MAIN_STOPPED_BOX_ACTIONS_ID")"
+check "  Start in the place of Stop, and Connect and View stay" "1 0 1 1" "$(actions)"
 check "  not kept"             "no, deleted when it stops" "$(ui_value "$MAIN_BOX_KEPT_ID")"
 check "  no owner while stopped" "-" "$(ui_value "$MAIN_BOX_OWNER_ID")"
 check "  no project"           "none" "$(ui_value "$MAIN_BOX_PROJECT_ID")"
